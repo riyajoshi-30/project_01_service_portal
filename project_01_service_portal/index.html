@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kora Home & Studio — Service Portal</title>
+  <link rel="stylesheet" href="../assets_styles.css" />
+  <style>
+    .service-card { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+    .service-meta { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); }
+    .status-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+    .tracker-list { display: grid; gap: 10px; }
+    .toast { margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: var(--sage); color: var(--sage-ink); font-size: 13.5px; display: none; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="../project_01_service_portal/index.html">
+        <span class="brand-mark">K</span>
+        <span>Kora Studio</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a class="active" href="../project_01_service_portal/index.html">01 Service Portal</a>
+        <a href="../project_02_event_operations/index.html">02 Event Ops</a>
+        <a href="../project_03_knowledge_hub/index.html">03 Knowledge Hub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <span class="eyebrow">Project 01 · Service Portal</span>
+      <h1>Local services, booked without the back-and-forth.</h1>
+      <p class="lead">Browse studio maintenance and setup packages, send a clear enquiry, and track request status in one calm workspace.</p>
+    </section>
+
+    <section aria-label="Services">
+      <div class="chips" id="categoryChips" role="group" aria-label="Filter services">
+        <button class="chip active" data-cat="all">All services</button>
+        <button class="chip" data-cat="Home Care">Home Care</button>
+        <button class="chip" data-cat="Workspace">Workspace</button>
+        <button class="chip" data-cat="Diagnostics">Diagnostics</button>
+      </div>
+      <div class="grid-3" id="servicesGrid"></div>
+    </section>
+
+    <section class="grid-2" style="margin-top: 36px;">
+      <div class="card">
+        <h2 style="margin: 0 0 6px; font-size: 20px;">Submit an enquiry</h2>
+        <p style="margin: 0 0 18px; color: var(--muted); font-size: 14px;">We reply with a slot window within one business day.</p>
+        <form id="enquiryForm" novalidate>
+          <div class="field">
+            <label for="customerName">Full name</label>
+            <input id="customerName" name="customerName" type="text" placeholder="Riya Kulkarni" required />
+            <div class="error" id="nameErr"></div>
+          </div>
+          <div class="field">
+            <label for="customerEmail">Email address</label>
+            <input id="customerEmail" name="customerEmail" type="email" placeholder="riya@example.com" required />
+            <div class="error" id="emailErr"></div>
+          </div>
+          <div class="field">
+            <label for="serviceSelect">Service package</label>
+            <select id="serviceSelect" name="serviceSelect"></select>
+          </div>
+          <div class="field">
+            <label for="notes">Brief note (preferred day or access details)</label>
+            <textarea id="notes" name="notes" rows="3" placeholder="Morning slot preferred; lift available."></textarea>
+          </div>
+          <button class="btn" type="submit">Send enquiry</button>
+          <div class="toast" id="formToast" role="status"></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px;">
+          <h2 style="margin: 0 0 6px; font-size: 20px;">Request tracker</h2>
+          <button class="btn ghost" id="resetDemoBtn" type="button" style="padding: 6px 10px; font-size: 12.5px;">Reset demo</button>
+        </div>
+        <p style="margin: 0 0 16px; color: var(--muted); font-size: 14px;">Click a status pill to cycle realistic dispatch states.</p>
+        <div class="tracker-list" id="trackerList"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <span>Arrowstack Web Dev Internship · Project 1 (Simulated data)</span>
+    <span>WCAG-friendly contrast · LocalStorage state</span>
+  </footer>
+
+  <script>
+    const SERVICES = [
+      { id: "srv-1", title: "Seasonal HVAC & Filter Tune", cat: "Home Care", price: "$95", eta: "90 min", pill: "sage", desc: "Airflow check, vent cleaning, and thermostat calibration." },
+      { id: "srv-2", title: "Ergonomic Desk & Cable Rig", cat: "Workspace", price: "$120", eta: "2 hrs", pill: "sky", desc: "Dual-monitor arm mounting, power routing, and lighting balance." },
+      { id: "srv-3", title: "Home Wi-Fi Dead-Zone Audit", cat: "Diagnostics", price: "$80", eta: "60 min", pill: "butter", desc: "Signal heatmap, channel tuning, and mesh placement plan." },
+      { id: "srv-4", title: "Plumbing Leak & Valve Check", cat: "Home Care", price: "$110", eta: "75 min", pill: "peach", desc: "Under-sink seals, pressure test, and shut-off tagout." }
+    ];
+
+    const STORAGE_KEY = "kora_requests_v1";
+    const STATES = ["Received", "Scheduled", "In Progress", "Completed"];
+    const PILL_MAP = { Received: "butter", Scheduled: "sky", "In Progress": "peach", Completed: "sage" };
+
+    const defaultRequests = [
+      { id: "REQ-408", name: "Siddharth Rao", service: "Ergonomic Desk & Cable Rig", status: "Scheduled", date: "Dec 28" },
+      { id: "REQ-407", name: "Ananya Verma", service: "Home Wi-Fi Dead-Zone Audit", status: "In Progress", date: "Dec 26" }
+    ];
+
+    function loadRequests() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [...defaultRequests];
+      } catch { return [...defaultRequests]; }
+    }
+    function saveRequests(items) { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); }
+
+    let activeCat = "all";
+    const grid = document.getElementById("servicesGrid");
+    const select = document.getElementById("serviceSelect");
+
+    function renderServices() {
+      const list = activeCat === "all" ? SERVICES : SERVICES.filter(s => s.cat === activeCat);
+      grid.innerHTML = list.map(s => `
+        <article class="card service-card">
+          <div>
+            <div class="service-meta">
+              <span class="pill ${s.pill}">${s.cat}</span>
+              <span>${s.eta}</span>
+            </div>
+            <h3 style="margin: 12px 0 6px; font-size: 17px;">${s.title}</h3>
+            <p style="margin: 0; color: var(--muted); font-size: 14px;">${s.desc}</p>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid var(--line);">
+            <strong>${s.price}</strong>
+            <button class="btn ghost" type="button" data-pick="${s.title}" style="padding:6px 11px; font-size:13px;">Select</button>
+          </div>
+        </article>
+      `).join("");
+      grid.querySelectorAll("[data-pick]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          select.value = btn.dataset.pick;
+          document.getElementById("customerName").focus();
+        });
+      });
+    }
+
+    function renderTracker() {
+      const items = loadRequests();
+      const list = document.getElementById("trackerList");
+      list.innerHTML = items.map((r, idx) => `
+        <div class="status-row">
+          <div>
+            <div style="font-weight:600; font-size:14px;">${r.id} · ${r.service}</div>
+            <div style="font-size:12.5px; color:var(--muted);">${r.name} · ${r.date}</div>
+          </div>
+          <button class="pill ${PILL_MAP[r.status] || "sage"}" style="border:0; cursor:pointer;" data-idx="${idx}" title="Cycle status">${r.status}</button>
+        </div>
+      `).join("");
+      list.querySelectorAll("[data-idx]").forEach(b => {
+        b.addEventListener("click", () => {
+          const items = loadRequests();
+          const i = Number(b.dataset.idx);
+          const next = STATES[(STATES.indexOf(items[i].status) + 1) % STATES.length];
+          items[i].status = next;
+          saveRequests(items);
+          renderTracker();
+        });
+      });
+    }
+
+    select.innerHTML = SERVICES.map(s => `<option value="${s.title}">${s.title} (${s.price})</option>`).join("");
+
+    document.getElementById("categoryChips").addEventListener("click", (e) => {
+      const btn = e.target.closest(".chip");
+      if (!btn) return;
+      document.querySelectorAll("#categoryChips .chip").forEach(c => c.classList.remove("active"));
+      btn.classList.add("active");
+      activeCat = btn.dataset.cat;
+      renderServices();
+    });
+
+    document.getElementById("enquiryForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("customerName").value.trim();
+      const email = document.getElementById("customerEmail").value.trim();
+      const nameErr = document.getElementById("nameErr");
+      const emailErr = document.getElementById("emailErr");
+      nameErr.textContent = ""; emailErr.textContent = "";
+      let ok = true;
+      if (name.length < 2) { nameErr.textContent = "Please enter your name."; ok = false; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { emailErr.textContent = "Enter a valid email address."; ok = false; }
+      if (!ok) return;
+
+      const items = loadRequests();
+      const id = "REQ-" + (409 + items.length);
+      items.unshift({ id, name, service: select.value, status: "Received", date: "Today" });
+      saveRequests(items);
+      renderTracker();
+
+      const toast = document.getElementById("formToast");
+      toast.textContent = `Logged ${id} for ${name}. Click its status pill to test updates.`;
+      toast.style.display = "block";
+      e.target.reset();
+    });
+
+    document.getElementById("resetDemoBtn").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      renderTracker();
+    });
+
+    renderServices();
+    renderTracker();
+  </script>
+</body>
+</html>
