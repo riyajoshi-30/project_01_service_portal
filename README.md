@@ -12,3 +12,5 @@ Open any `index.html` directly in a browser, or run a static server:
 ```bash
 python -m http.server 8080
 ```
+<img width="1867" height="907" alt="Screenshot 2026-12-26 130054" src="https://github.com/user-attachments/assets/e0e83632-a761-4985-972e-ba3c2a5c58ee" />
+<img width="1862" height="818" alt="Screenshot 2026-12-26 130105" src="https://github.com/user-attachments/assets/59d9f5f7-95ac-4272-a49c-2f6c4e873153" />
